@@ -2,98 +2,125 @@
 
 ## 1. Overview
 
-MD2PPTX converts Markdown files into structured, visually appealing PowerPoint presentations with minimal manual formatting. The system combines deterministic parsing/rendering with Claude AI-driven slide planning to preserve narrative quality while accelerating deck creation. It is designed for hackathon-speed iteration, producing polished slides from plain text and data inputs.
+MD2PPTX converts Markdown files into structured, visually appealing PowerPoint presentations with minimal manual formatting. The platform combines deterministic rendering with Claude AI slide planning to produce clean narrative flow, automatic visualizations, and presentation-ready output. It is designed for fast iteration in hackathons and product demo workflows.
 
 ## 2. System Architecture
 
-MD2PPTX follows a modular 5-stage pipeline:
+MD2PPTX uses a modular 5-stage pipeline:
 
-1. **Parser** (`modules/parser.py`)  
-	Reads Markdown and extracts headings, bullets, paragraphs, code blocks, and numeric/table-like content into normalized intermediate data.
-2. **LLM Structurer** (`modules/structurer.py`)  
-	Uses Claude AI to transform raw content into a coherent slide plan (titles, sections, flow, and content allocation per slide).
-3. **Chart Engine** (`modules/chart_engine.py`)  
-	Detects numeric patterns and generates chart/table specifications, including **bar**, **pie**, **line**, and **area** visual options.
-4. **Infographic Generator** (`modules/infographic_gen.py`)  
-	Produces programmatic infographic payloads for **process flows**, **timelines**, and **comparisons**.
-5. **Slide Builder** (`modules/slide_builder.py`)  
-	Renders the final `.pptx` using `python-pptx`, inheriting styles from a Slide Master to ensure consistent branding and layout quality.
+1. Parser ([modules/parser.py](modules/parser.py))
+Reads Markdown and extracts headings, bullets, paragraphs, code blocks, tables, and numeric content into a normalized intermediate form.
+2. LLM Structurer ([modules/structurer.py](modules/structurer.py))
+Uses Claude AI to generate an intelligent slide plan (story flow, titles, sectioning, and content allocation).
+3. Chart Engine ([modules/chart_engine.py](modules/chart_engine.py))
+Creates chart/table specifications and assets from numeric data, including bar, pie, line, and area chart types.
+4. Infographic Generator ([modules/infographic_gen.py](modules/infographic_gen.py))
+Builds programmatic visuals such as process flows, timelines, and comparisons.
+5. Slide Builder ([modules/slide_builder.py](modules/slide_builder.py))
+Renders the final PPTX and applies template styling from the Slide Master.
 
-### End-to-End Flow
-
-`Markdown Input` → `Parser` → `Claude Structurer` → `Chart Engine` → `Infographic Gen` → `Slide Builder` → `PowerPoint Output`
+Pipeline flow:
+Markdown Input -> Parser -> LLM Structurer -> Chart Engine -> Infographic Gen -> Slide Builder -> PPTX Output
 
 ## 3. Setup Instructions
 
-### Prerequisites
+Prerequisites:
+1. Python 3.10+
+2. pip
 
-- Python **3.10+**
-- pip
-
-### Install Dependencies
+Install dependencies:
 
 ```bash
 pip install -r requirements.txt
 ```
 
-### Configure Environment
-
-Set your Claude API key as an environment variable:
+Set your Claude API key:
 
 ```bash
-# macOS / Linux
-export ANTHROPIC_API_KEY="your_api_key_here"
-
 # Windows PowerShell
 $env:ANTHROPIC_API_KEY="your_api_key_here"
+
+# macOS / Linux
+export ANTHROPIC_API_KEY="your_api_key_here"
 ```
 
+Or use a local `.env` file (recommended):
+
+```bash
+ANTHROPIC_API_KEY=your_api_key_here
+```
+
+The app now auto-loads `.env` from the project root.
+
 ## 4. Run Steps
+
+### A) Run the core pipeline from CLI
+
+Command:
 
 ```bash
 python main.py --input sample.md --output output.pptx --master slide_master.pptx
 ```
 
-Suggested workspace paths:
-
-- Input: `tests/test_cases/sample.md`
-- Master template: `assets/slide_master.pptx`
-- Output: `outputs/output.pptx`
-
-Example:
+Repo example:
 
 ```bash
 python main.py --input tests/test_cases/sample.md --output outputs/output.pptx --master assets/slide_master.pptx
 ```
 
+### B) Run the new frontend with your Flask/FastAPI backend
+
+Frontend file:
+1. [index.html](index.html)
+
+The frontend expects these backend endpoints:
+1. POST /convert (multipart form with file field named file)
+2. GET /status/<job_id>
+3. GET /download/<job_id>
+
+What the frontend now does:
+1. Uploads Markdown to POST /convert
+2. Polls GET /status/<job_id> every 1.5 seconds
+3. Drives real progress bar and pipeline step states from backend status
+4. On done, enables download via /download/<job_id>
+5. On error, shows toast and returns to upload stage
+6. Times out at 30 seconds with a user-friendly message
+
+How to run end-to-end locally:
+1. Start your Flask/FastAPI API server on your local host (for example http://127.0.0.1:8000).
+2. Serve [index.html](index.html) from the same origin as the API, or configure CORS/proxy if hosted separately.
+3. Open the frontend in a browser and upload a .md file.
+4. Convert, monitor live status, then download generated PPTX.
+
 ## 5. Key Design Decisions
 
-- **Modular pipeline architecture**  
-  Each responsibility is isolated by module, making the system easier to test, extend, and debug under hackathon time constraints.
-- **LLM for intelligent structuring**  
-  Claude AI is used specifically for high-level story and slide-planning decisions where semantic understanding matters most.
-- **Programmatic visuals only**  
-  Charts, tables, and infographics are generated through code for deterministic behavior, reproducibility, and no manual editing dependency.
-- **Slide Master inheritance**  
-  Final rendering inherits typography, spacing, and theme tokens from a provided master template to maintain visual consistency.
+1. Modular pipeline
+Each stage has one responsibility, improving testability and maintainability.
+2. LLM-driven structuring
+Claude is used for semantic planning and narrative quality, where deterministic logic is weakest.
+3. Programmatic visuals only
+Charts and infographics are generated entirely in code for reproducibility and consistent outputs.
+4. Slide Master inheritance
+Final decks inherit template typography/layout rules for polished, brand-consistent design.
 
 ## 6. Edge Case Handling
 
-- Graceful fallback when content is sparse or unevenly distributed across sections.
-- Defensive handling for malformed Markdown structures and mixed heading depths.
-- Numeric validation before chart synthesis to avoid invalid visualizations.
-- Intelligent fallback from chart to table when chart requirements are not met.
-- Long-text handling through slide splitting/truncation strategies to preserve readability.
-- Predictable output generation even when optional assets or style cues are missing.
+1. Invalid or unsupported Markdown files are rejected in the UI with toast feedback.
+2. Large file uploads are blocked by frontend size checks before conversion.
+3. Backend processing errors are surfaced in UI and safely reset to upload state.
+4. A hard 30-second conversion timeout prevents indefinite loading states.
+5. Chart generation gracefully falls back when numeric data is incomplete or malformed.
+6. Output generation remains deterministic even with sparse content sections.
 
 ## 7. Tech Stack
 
-- **Language:** Python 3.10+
-- **Presentation Rendering:** `python-pptx`
-- **AI Planning Layer:** Claude (Anthropic API)
-- **Data Visualization:** Programmatic chart/table generation in pipeline
-- **CLI Orchestration:** Python-based command-line entrypoint (`main.py`)
+1. Python 3.10+
+2. Anthropic Claude API
+3. python-pptx
+4. matplotlib
+5. mistune
+6. Vanilla HTML/CSS/JS frontend ([index.html](index.html))
 
 ---
 
-MD2PPTX demonstrates how AI-assisted planning plus deterministic rendering can turn lightweight Markdown authoring into presentation-ready output suitable for rapid demos, product storytelling, and hackathon finals.
+MD2PPTX demonstrates an AI-assisted authoring workflow that transforms plain Markdown into polished, presentation-ready decks suitable for demos, technical storytelling, and hackathon finals.

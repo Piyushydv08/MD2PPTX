@@ -6,10 +6,15 @@ Builds a validated 10-15 slide plan using Anthropic Claude.
 from __future__ import annotations
 
 import json
+from pathlib import Path
 import re
 from typing import Any
 
 from anthropic import Anthropic
+from dotenv import load_dotenv
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(ROOT_DIR / ".env")
 
 SYSTEM_PROMPT = (
     "You are a presentation architect. Given structured document content, "
