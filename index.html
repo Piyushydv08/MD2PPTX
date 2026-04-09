@@ -1,0 +1,1619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MD2PPTX | Markdown to PowerPoint</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #050510;
+      --violet: #7c3aed;
+      --violet-2: #9f67ff;
+      --cyan: #38bdf8;
+      --text: #e8ebff;
+      --text-dim: #a9aed1;
+      --line: rgba(255, 255, 255, 0.08);
+      --glass: rgba(255, 255, 255, 0.06);
+      --glass-strong: rgba(255, 255, 255, 0.09);
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --max-width: 1080px;
+      --radius: 22px;
+      --shadow-soft: 0 10px 30px rgba(0, 0, 0, 0.35);
+      --shadow-glow-violet: 0 0 0 1px rgba(124, 58, 237, 0.5), 0 0 25px rgba(124, 58, 237, 0.45);
+      --shadow-glow-cyan: 0 0 0 1px rgba(56, 189, 248, 0.5), 0 0 24px rgba(56, 189, 248, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "DM Sans", sans-serif;
+      overflow-x: hidden;
+    }
+
+    body {
+      position: relative;
+      isolation: isolate;
+    }
+
+    .bg-mesh {
+      position: fixed;
+      inset: -30vmax;
+      z-index: -4;
+      background:
+        radial-gradient(38vmax 38vmax at 20% 18%, rgba(124, 58, 237, 0.22), transparent 60%),
+        radial-gradient(30vmax 30vmax at 82% 14%, rgba(56, 189, 248, 0.16), transparent 65%),
+        radial-gradient(40vmax 40vmax at 78% 78%, rgba(99, 102, 241, 0.2), transparent 62%),
+        radial-gradient(36vmax 36vmax at 18% 86%, rgba(124, 58, 237, 0.18), transparent 60%);
+      filter: blur(14px) saturate(120%);
+      animation: meshFloat 24s ease-in-out infinite alternate;
+    }
+
+    .bg-mesh::before,
+    .bg-mesh::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(28vmax 28vmax at 60% 26%, rgba(56, 189, 248, 0.12), transparent 62%),
+        radial-gradient(34vmax 34vmax at 34% 62%, rgba(124, 58, 237, 0.18), transparent 60%);
+      animation: meshFloat2 30s ease-in-out infinite alternate;
+      mix-blend-mode: screen;
+    }
+
+    .bg-mesh::after {
+      animation-duration: 36s;
+      opacity: 0.75;
+    }
+
+    .grid-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: -3;
+      pointer-events: none;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+        radial-gradient(circle at 20% 30%, rgba(255, 255, 255, 0.07) 1px, transparent 1.4px),
+        radial-gradient(circle at 80% 75%, rgba(255, 255, 255, 0.08) 1px, transparent 1.5px);
+      background-size: 44px 44px, 44px 44px, 96px 96px, 120px 120px;
+      opacity: 0.32;
+    }
+
+    #particleCanvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 30;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(14px);
+      background: rgba(5, 5, 16, 0.55);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .topbar-inner {
+      max-width: var(--max-width);
+      margin: 0 auto;
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--text);
+      font-family: "Space Mono", monospace;
+      letter-spacing: 0.03em;
+      font-size: 1.03rem;
+      font-weight: 700;
+    }
+
+    .logo-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 11px;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(145deg, rgba(124, 58, 237, 0.45), rgba(56, 189, 248, 0.25));
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      box-shadow: var(--shadow-soft);
+      font-size: 0.8rem;
+      color: #fff;
+    }
+
+    .github-link {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      color: var(--text);
+      background: var(--glass);
+      border: 1px solid var(--line);
+      transition: 220ms ease;
+      box-shadow: var(--shadow-soft);
+    }
+
+    .github-link:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-glow-cyan);
+      border-color: rgba(56, 189, 248, 0.55);
+    }
+
+    .github-link svg {
+      width: 19px;
+      height: 19px;
+      fill: currentColor;
+    }
+
+    main {
+      max-width: var(--max-width);
+      margin: 0 auto;
+      padding: 40px 20px 90px;
+    }
+
+    .hero {
+      text-align: center;
+      margin: 4px auto 20px;
+    }
+
+    .hero h1 {
+      margin: 0;
+      font-family: "Space Mono", monospace;
+      letter-spacing: 0.02em;
+      font-size: clamp(1.65rem, 3vw, 2.7rem);
+      line-height: 1.15;
+      text-wrap: balance;
+    }
+
+    .hero p {
+      margin: 14px auto 0;
+      max-width: 700px;
+      color: var(--text-dim);
+      font-size: clamp(0.96rem, 2vw, 1.08rem);
+      line-height: 1.55;
+    }
+
+    .stage-wrap {
+      position: relative;
+      min-height: 610px;
+      margin-top: 24px;
+    }
+
+    .stage {
+      display: none;
+      opacity: 0;
+      transform: translateY(20px);
+    }
+
+    .stage.active {
+      display: block;
+      animation: stageIn 400ms ease forwards;
+    }
+
+    .glass-card {
+      width: min(920px, 100%);
+      margin: 0 auto;
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.03));
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      backdrop-filter: blur(20px);
+      box-shadow: var(--shadow-soft);
+    }
+
+    .upload-card {
+      padding: clamp(20px, 4vw, 36px);
+    }
+
+    .upload-title {
+      margin: 0;
+      font-family: "Space Mono", monospace;
+      font-size: clamp(1.13rem, 2.4vw, 1.6rem);
+      text-align: center;
+    }
+
+    .dropzone {
+      margin-top: 18px;
+      border: 2px dashed rgba(159, 103, 255, 0.45);
+      border-radius: 20px;
+      padding: clamp(24px, 4vw, 38px);
+      text-align: center;
+      background: linear-gradient(180deg, rgba(124, 58, 237, 0.12), rgba(8, 12, 30, 0.35));
+      cursor: crosshair;
+      position: relative;
+      transition: 260ms ease;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .dropzone::before {
+      content: "";
+      position: absolute;
+      inset: -60% -10%;
+      background: radial-gradient(circle at 50% 50%, rgba(124, 58, 237, 0.15), transparent 48%);
+      transform: scale(0.95);
+      transition: 260ms ease;
+      opacity: 0.75;
+      pointer-events: none;
+    }
+
+    .dropzone.dragover {
+      border-color: rgba(124, 58, 237, 0.95);
+      box-shadow: var(--shadow-glow-violet);
+      transform: translateY(-1px);
+    }
+
+    .dropzone.dragover::before {
+      transform: scale(1.03);
+      opacity: 1;
+    }
+
+    .drop-logo {
+      width: 118px;
+      height: 118px;
+      margin: 0 auto 14px;
+      border-radius: 24px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      display: grid;
+      place-items: center;
+      background:
+        linear-gradient(145deg, rgba(56, 189, 248, 0.2), rgba(124, 58, 237, 0.24)),
+        rgba(255, 255, 255, 0.04);
+      box-shadow: inset 0 0 24px rgba(124, 58, 237, 0.2), 0 0 24px rgba(124, 58, 237, 0.15);
+      font-family: "Space Mono", monospace;
+      color: #f5f7ff;
+      position: relative;
+      letter-spacing: 0.04em;
+      text-shadow: 0 0 12px rgba(124, 58, 237, 0.55);
+    }
+
+    .drop-logo .m {
+      font-size: 2.9rem;
+      line-height: 1;
+      transform: translateY(-4px);
+      font-weight: 700;
+    }
+
+    .drop-logo .arrow {
+      position: absolute;
+      right: 22px;
+      bottom: 20px;
+      font-size: 1.4rem;
+      color: rgba(56, 189, 248, 0.95);
+    }
+
+    .dropzone h2 {
+      margin: 0;
+      font-size: clamp(1.03rem, 2.4vw, 1.28rem);
+      font-family: "Space Mono", monospace;
+      font-weight: 700;
+    }
+
+    .dropzone p {
+      margin: 8px 0 0;
+      color: var(--text-dim);
+    }
+
+    .dropzone .hint {
+      margin-top: 14px;
+      font-size: 0.92rem;
+      color: rgba(209, 214, 247, 0.84);
+    }
+
+    .file-meta {
+      margin-top: 14px;
+      display: flex;
+      justify-content: center;
+      min-height: 34px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      max-width: min(100%, 640px);
+      padding: 8px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      font-size: 0.9rem;
+      box-shadow: inset 0 0 0 1px rgba(124, 58, 237, 0.14);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .badge strong {
+      font-family: "Space Mono", monospace;
+      font-size: 0.82rem;
+      color: #fff;
+      letter-spacing: 0.03em;
+    }
+
+    .cta-row {
+      margin-top: 20px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .btn {
+      border: 0;
+      outline: none;
+      border-radius: 14px;
+      padding: 14px 22px;
+      font-family: "Space Mono", monospace;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      transition: 220ms ease;
+      position: relative;
+      overflow: hidden;
+      color: #fff;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      box-shadow: none;
+      transform: none;
+    }
+
+    .btn-primary {
+      min-width: 278px;
+      font-size: 1rem;
+      background: linear-gradient(120deg, #6127dd 0%, #7c3aed 45%, #a95eff 100%);
+      box-shadow: 0 0 0 1px rgba(169, 94, 255, 0.35), 0 16px 30px rgba(83, 37, 191, 0.45);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-glow-violet);
+    }
+
+    .btn-primary::after {
+      content: "";
+      position: absolute;
+      top: -120%;
+      left: -120%;
+      width: 70%;
+      height: 320%;
+      transform: rotate(22deg);
+      background: linear-gradient(to right, transparent, rgba(255, 255, 255, 0.24), transparent);
+      transition: 450ms ease;
+    }
+
+    .btn-primary:hover:not(:disabled)::after {
+      left: 160%;
+    }
+
+    .processing-card {
+      padding: clamp(20px, 3vw, 30px);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .progress-shell {
+      width: 100%;
+      height: 8px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      margin-bottom: 18px;
+    }
+
+    .progress-fill {
+      width: 0;
+      height: 100%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, #7c3aed, #38bdf8);
+      position: relative;
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.4);
+      transition: width 360ms ease;
+    }
+
+    .progress-fill::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: -40%;
+      width: 40%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.75), transparent);
+      animation: progressShimmer 1.7s linear infinite;
+      filter: blur(1px);
+    }
+
+    .processing-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .processing-head h2 {
+      margin: 0;
+      font-family: "Space Mono", monospace;
+      font-size: clamp(1.06rem, 2.2vw, 1.35rem);
+    }
+
+    .meta-inline {
+      color: var(--text-dim);
+      font-size: 0.93rem;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 999px;
+      padding: 7px 10px;
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .estimate {
+      color: var(--text-dim);
+      margin: 8px 0 14px;
+      font-size: 0.95rem;
+    }
+
+    .steps {
+      list-style: none;
+      margin: 0;
+      padding: 4px 0 2px;
+      display: grid;
+      gap: 12px;
+    }
+
+    .step {
+      display: grid;
+      grid-template-columns: 30px 1fr;
+      align-items: center;
+      gap: 12px;
+      padding: 11px 10px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      background: rgba(255, 255, 255, 0.03);
+      transition: 260ms ease;
+    }
+
+    .step-dot {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      color: white;
+      font-size: 11px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(148, 163, 184, 0.28);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .step.pending .step-label {
+      color: #b4b9da;
+    }
+
+    .step.active {
+      border-color: rgba(56, 189, 248, 0.45);
+      box-shadow: var(--shadow-glow-cyan);
+      transform: translateX(2px);
+    }
+
+    .step.active .step-dot {
+      border-color: rgba(56, 189, 248, 0.8);
+      background: rgba(56, 189, 248, 0.22);
+    }
+
+    .step.active .step-dot::before {
+      content: "";
+      width: 10px;
+      height: 10px;
+      border: 2px solid rgba(56, 189, 248, 0.95);
+      border-top-color: transparent;
+      border-radius: 50%;
+      animation: spin 800ms linear infinite;
+    }
+
+    .step.done {
+      border-color: rgba(16, 185, 129, 0.4);
+      background: rgba(16, 185, 129, 0.08);
+    }
+
+    .step.done .step-dot {
+      background: rgba(16, 185, 129, 0.92);
+      border-color: rgba(16, 185, 129, 0.95);
+    }
+
+    .step.done .step-dot::before {
+      content: "✓";
+      font-weight: 700;
+      line-height: 1;
+      transform: translateY(-0.5px);
+    }
+
+    .step-label {
+      font-size: 0.97rem;
+    }
+
+    .result-card {
+      padding: clamp(18px, 3vw, 28px);
+    }
+
+    .success-banner {
+      margin-bottom: 16px;
+      border-radius: 14px;
+      border: 1px solid rgba(16, 185, 129, 0.5);
+      background: linear-gradient(120deg, rgba(16, 185, 129, 0.2), rgba(16, 185, 129, 0.08));
+      box-shadow: 0 0 26px rgba(16, 185, 129, 0.22);
+      padding: 11px 14px;
+      font-size: 0.98rem;
+      color: #d6ffec;
+    }
+
+    .result-meta {
+      margin-top: 4px;
+      margin-bottom: 12px;
+      color: #b6bcdd;
+      font-size: 0.93rem;
+    }
+
+    .carousel-shell {
+      position: relative;
+      margin: 12px 0 10px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.025);
+      padding: 18px;
+    }
+
+    .carousel-frame {
+      overflow: hidden;
+      border-radius: 14px;
+    }
+
+    .slides-track {
+      display: flex;
+      transition: transform 420ms ease;
+      will-change: transform;
+    }
+
+    .slide-card {
+      min-width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.03));
+      backdrop-filter: blur(18px);
+      padding: clamp(14px, 3vw, 26px);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05), 0 18px 26px rgba(0, 0, 0, 0.32);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .slide-card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(130deg, transparent 65%, rgba(124, 58, 237, 0.15));
+      pointer-events: none;
+    }
+
+    .slide-label {
+      font-family: "Space Mono", monospace;
+      font-size: 0.74rem;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: rgba(227, 231, 255, 0.72);
+      margin-bottom: 10px;
+    }
+
+    .slide-title-center {
+      height: calc(100% - 18px);
+      display: grid;
+      place-items: center;
+      text-align: center;
+      font-family: "Space Mono", monospace;
+      font-size: clamp(1rem, 2.8vw, 2rem);
+      font-weight: 700;
+      color: #f4f6ff;
+      text-wrap: balance;
+      padding-inline: 8%;
+    }
+
+    .agenda-list,
+    .content-list,
+    .conclusion-list {
+      margin: 10px 0 0;
+      padding-left: 1.2rem;
+      color: #dee4ff;
+      line-height: 1.7;
+      font-size: clamp(0.9rem, 1.8vw, 1.02rem);
+    }
+
+    .slide-heading {
+      margin: 4px 0 8px;
+      font-family: "Space Mono", monospace;
+      font-size: clamp(1rem, 2vw, 1.28rem);
+    }
+
+    .chart-box {
+      margin-top: 12px;
+      width: 100%;
+      height: calc(100% - 56px);
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(5, 8, 20, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px;
+    }
+
+    .chart-box svg {
+      width: min(560px, 94%);
+      height: auto;
+    }
+
+    .carousel-btn {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(10, 14, 35, 0.7);
+      color: white;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: 180ms ease;
+      backdrop-filter: blur(8px);
+      z-index: 2;
+    }
+
+    .carousel-btn:hover {
+      box-shadow: var(--shadow-glow-cyan);
+      border-color: rgba(56, 189, 248, 0.65);
+      transform: translateY(-50%) scale(1.04);
+    }
+
+    .carousel-btn.prev {
+      left: 8px;
+    }
+
+    .carousel-btn.next {
+      right: 8px;
+    }
+
+    .carousel-meta {
+      margin-top: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .dots {
+      display: inline-flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.26);
+      background: rgba(255, 255, 255, 0.24);
+      cursor: pointer;
+      transition: 200ms ease;
+    }
+
+    .dot.active {
+      width: 24px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--violet), var(--cyan));
+      border-color: transparent;
+      box-shadow: 0 0 10px rgba(124, 58, 237, 0.55);
+    }
+
+    .count {
+      color: var(--text-dim);
+      font-size: 0.94rem;
+      font-family: "Space Mono", monospace;
+    }
+
+    .download-block {
+      margin-top: 16px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      padding-top: 18px;
+      text-align: center;
+    }
+
+    .btn-download {
+      min-width: min(100%, 360px);
+      padding: 15px 22px;
+      font-size: 1.02rem;
+      background: linear-gradient(120deg, #7c3aed 0%, #9051ff 35%, #38bdf8 100%);
+      box-shadow: 0 0 0 1px rgba(122, 92, 255, 0.36), 0 18px 32px rgba(35, 70, 179, 0.45);
+      animation: pulseGlow 2.8s ease-in-out infinite;
+    }
+
+    .btn-download::before {
+      content: "";
+      position: absolute;
+      top: -200%;
+      left: -120%;
+      width: 48%;
+      height: 400%;
+      transform: rotate(20deg);
+      background: linear-gradient(to right, transparent, rgba(255, 255, 255, 0.6), transparent);
+      animation: buttonSweep 3s ease-in-out infinite;
+    }
+
+    .btn-download:hover {
+      box-shadow: var(--shadow-glow-cyan);
+      transform: translateY(-2px);
+    }
+
+    .compat {
+      margin: 10px 0 12px;
+      color: var(--text-dim);
+      font-size: 0.9rem;
+    }
+
+    .btn-ghost {
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.04);
+      color: #e7ebff;
+      font-size: 0.93rem;
+      padding: 11px 16px;
+    }
+
+    .btn-ghost:hover {
+      border-color: rgba(124, 58, 237, 0.6);
+      box-shadow: var(--shadow-glow-violet);
+      transform: translateY(-1px);
+    }
+
+    .badge-powered {
+      position: fixed;
+      right: 14px;
+      bottom: 12px;
+      z-index: 12;
+      font-size: 0.77rem;
+      color: #dce2ff;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.07);
+      backdrop-filter: blur(12px);
+      border-radius: 999px;
+      padding: 7px 12px;
+      box-shadow: var(--shadow-soft);
+      letter-spacing: 0.02em;
+    }
+
+    .toasts {
+      position: fixed;
+      top: 78px;
+      right: 18px;
+      display: grid;
+      gap: 10px;
+      width: min(360px, calc(100vw - 32px));
+      z-index: 40;
+    }
+
+    .toast {
+      border-radius: 12px;
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      background: rgba(33, 10, 18, 0.78);
+      color: #ffe5ea;
+      padding: 10px 12px;
+      box-shadow: 0 14px 24px rgba(0, 0, 0, 0.38);
+      opacity: 0;
+      transform: translateX(24px);
+      animation: toastIn 280ms ease forwards;
+      font-size: 0.92rem;
+    }
+
+    .toast.hide {
+      animation: toastOut 250ms ease forwards;
+    }
+
+    @keyframes stageIn {
+      from {
+        opacity: 0;
+        transform: translateY(20px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes meshFloat {
+      0% {
+        transform: translate3d(-3%, -2%, 0) scale(1);
+      }
+      100% {
+        transform: translate3d(4%, 5%, 0) scale(1.06);
+      }
+    }
+
+    @keyframes meshFloat2 {
+      0% {
+        transform: translate3d(3%, -2%, 0) scale(1);
+      }
+      100% {
+        transform: translate3d(-4%, 4%, 0) scale(1.08);
+      }
+    }
+
+    @keyframes spin {
+      from {
+        transform: rotate(0deg);
+      }
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    @keyframes progressShimmer {
+      from {
+        left: -45%;
+      }
+      to {
+        left: 130%;
+      }
+    }
+
+    @keyframes buttonSweep {
+      0% {
+        left: -140%;
+      }
+      40% {
+        left: 170%;
+      }
+      100% {
+        left: 170%;
+      }
+    }
+
+    @keyframes pulseGlow {
+      0%,
+      100% {
+        box-shadow: 0 0 0 1px rgba(122, 92, 255, 0.3), 0 14px 24px rgba(35, 70, 179, 0.3);
+      }
+      50% {
+        box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.45), 0 0 26px rgba(56, 189, 248, 0.45);
+      }
+    }
+
+    @keyframes toastIn {
+      to {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+
+    @keyframes toastOut {
+      to {
+        opacity: 0;
+        transform: translateX(24px);
+      }
+    }
+
+    @media (max-width: 900px) {
+      .stage-wrap {
+        min-height: 570px;
+      }
+
+      .carousel-btn {
+        width: 36px;
+        height: 36px;
+      }
+
+      .carousel-shell {
+        padding: 14px;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .topbar-inner {
+        padding: 12px 14px;
+      }
+
+      main {
+        padding: 28px 14px 85px;
+      }
+
+      .hero p {
+        margin-top: 10px;
+      }
+
+      .upload-card,
+      .processing-card,
+      .result-card {
+        border-radius: 18px;
+      }
+
+      .dropzone {
+        padding: 20px 14px 22px;
+      }
+
+      .drop-logo {
+        width: 98px;
+        height: 98px;
+      }
+
+      .btn-primary {
+        width: 100%;
+      }
+
+      .carousel-btn.prev {
+        left: 4px;
+      }
+
+      .carousel-btn.next {
+        right: 4px;
+      }
+
+      .carousel-meta {
+        justify-content: center;
+      }
+
+      .toasts {
+        right: 10px;
+        top: 70px;
+        width: calc(100vw - 20px);
+      }
+
+      .badge-powered {
+        right: 10px;
+        bottom: 9px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-mesh"></div>
+  <div class="grid-overlay"></div>
+  <canvas id="particleCanvas"></canvas>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="logo" href="#" aria-label="MD2PPTX home">
+        <span class="logo-mark">M↓</span>
+        <span>MD2PPTX</span>
+      </a>
+      <a class="github-link" href="https://github.com" target="_blank" rel="noopener noreferrer" aria-label="Open GitHub repository">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.62 7.62 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"></path>
+        </svg>
+      </a>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <h1>Markdown In. Deck Out.</h1>
+      <p>Convert raw markdown into structured, presentation-ready PowerPoint decks with AI slide planning, charts, and infographics in one streamlined pipeline.</p>
+    </section>
+
+    <section class="stage-wrap" id="stageWrap">
+      <section class="stage active" id="stage1" aria-label="Upload stage">
+        <article class="glass-card upload-card">
+          <h2 class="upload-title">Upload Markdown</h2>
+          <input type="file" id="fileInput" accept=".md,.markdown,text/markdown" hidden />
+          <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop markdown file or click to browse">
+            <div class="drop-logo" aria-hidden="true">
+              <span class="m">M</span>
+              <span class="arrow">↓</span>
+            </div>
+            <h2>Drop your Markdown file here</h2>
+            <p>or click to browse</p>
+            <p class="hint">Accepted: .md, .markdown &nbsp;|&nbsp; Max size: 10 MB</p>
+          </div>
+          <div class="file-meta" id="stage1FileMeta"></div>
+          <div class="cta-row">
+            <button class="btn btn-primary" id="convertBtn" disabled>Convert to PowerPoint →</button>
+          </div>
+        </article>
+      </section>
+
+      <section class="stage" id="stage2" aria-label="Processing stage">
+        <article class="glass-card processing-card">
+          <div class="progress-shell">
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+          <div class="processing-head">
+            <h2>Processing your deck</h2>
+            <div class="meta-inline" id="processingFileMeta">No file selected</div>
+          </div>
+          <p class="estimate">Usually takes 15-30 seconds</p>
+          <ul class="steps" id="stepsList">
+            <li class="step pending" data-step="1">
+              <span class="step-dot"></span>
+              <span class="step-label">📄 Parsing Markdown...</span>
+            </li>
+            <li class="step pending" data-step="2">
+              <span class="step-dot"></span>
+              <span class="step-label">🤖 AI Planning Slides...</span>
+            </li>
+            <li class="step pending" data-step="3">
+              <span class="step-dot"></span>
+              <span class="step-label">📊 Generating Charts...</span>
+            </li>
+            <li class="step pending" data-step="4">
+              <span class="step-dot"></span>
+              <span class="step-label">🎨 Building Infographics...</span>
+            </li>
+            <li class="step pending" data-step="5">
+              <span class="step-dot"></span>
+              <span class="step-label">🏗️ Assembling PowerPoint...</span>
+            </li>
+          </ul>
+        </article>
+      </section>
+
+      <section class="stage" id="stage3" aria-label="Result stage">
+        <article class="glass-card result-card">
+          <div class="success-banner">✅ Your PowerPoint is ready!</div>
+          <div class="result-meta" id="resultMeta"></div>
+
+          <section class="carousel-shell" aria-label="Slide preview carousel">
+            <button class="carousel-btn prev" id="prevSlide" aria-label="Previous slide">❮</button>
+            <div class="carousel-frame">
+              <div class="slides-track" id="slidesTrack">
+                <article class="slide-card">
+                  <div class="slide-label">Slide 1 · Title</div>
+                  <div class="slide-title-center" id="slideTitleText">Your Deck Title</div>
+                </article>
+                <article class="slide-card">
+                  <div class="slide-label">Slide 2 · Agenda</div>
+                  <h3 class="slide-heading">Agenda</h3>
+                  <ul class="agenda-list">
+                    <li>Project context and core challenge</li>
+                    <li>Pipeline architecture overview</li>
+                    <li>Data visuals and infographic strategy</li>
+                    <li>Output quality and final delivery</li>
+                  </ul>
+                </article>
+                <article class="slide-card">
+                  <div class="slide-label">Slide 3 · Chart</div>
+                  <h3 class="slide-heading">Performance Snapshot</h3>
+                  <div class="chart-box">
+                    <svg viewBox="0 0 640 280" role="img" aria-label="Sample bar chart">
+                      <defs>
+                        <linearGradient id="barGrad" x1="0" x2="0" y1="0" y2="1">
+                          <stop offset="0%" stop-color="#38BDF8" />
+                          <stop offset="100%" stop-color="#7C3AED" />
+                        </linearGradient>
+                      </defs>
+                      <line x1="40" y1="236" x2="614" y2="236" stroke="rgba(255,255,255,0.35)" stroke-width="2" />
+                      <g fill="url(#barGrad)">
+                        <rect x="84" y="128" width="68" height="108" rx="7" />
+                        <rect x="202" y="84" width="68" height="152" rx="7" />
+                        <rect x="320" y="104" width="68" height="132" rx="7" />
+                        <rect x="438" y="58" width="68" height="178" rx="7" />
+                      </g>
+                      <g fill="rgba(255,255,255,0.84)" font-family="Space Mono, monospace" font-size="14">
+                        <text x="98" y="258">Q1</text>
+                        <text x="216" y="258">Q2</text>
+                        <text x="334" y="258">Q3</text>
+                        <text x="452" y="258">Q4</text>
+                      </g>
+                    </svg>
+                  </div>
+                </article>
+                <article class="slide-card">
+                  <div class="slide-label">Slide 4 · Content</div>
+                  <h3 class="slide-heading">Key Highlights</h3>
+                  <ul class="content-list">
+                    <li>AI-generated slide structure for stronger storytelling</li>
+                    <li>Automatic chart synthesis from numeric markdown blocks</li>
+                    <li>Programmatic infographic generation for process clarity</li>
+                    <li>Template-aware rendering for brand-consistent output</li>
+                  </ul>
+                </article>
+                <article class="slide-card">
+                  <div class="slide-label">Slide 5 · Conclusion</div>
+                  <div class="slide-title-center" style="display:block; text-align:left; padding-inline:0;">
+                    <h3 class="slide-heading" style="margin-top:16px;">Conclusion</h3>
+                    <ul class="conclusion-list">
+                      <li>Markdown authoring, enterprise-grade visual output</li>
+                      <li>Fast enough for iterative hackathon workflows</li>
+                      <li>Ready to integrate with production backend APIs</li>
+                    </ul>
+                  </div>
+                </article>
+              </div>
+            </div>
+            <button class="carousel-btn next" id="nextSlide" aria-label="Next slide">❯</button>
+            <div class="carousel-meta">
+              <div class="dots" id="carouselDots"></div>
+              <div class="count" id="slideCount">1 of 5 slides</div>
+            </div>
+          </section>
+
+          <section class="download-block">
+            <button class="btn btn-download" id="downloadBtn">⬇ Download PPTX</button>
+            <p class="compat">Compatible with PowerPoint, Google Slides & LibreOffice</p>
+            <button class="btn btn-ghost" id="resetBtn">Convert Another File</button>
+          </section>
+        </article>
+      </section>
+    </section>
+  </main>
+
+  <div class="badge-powered">Powered by Claude AI</div>
+  <div class="toasts" id="toasts" aria-live="polite" aria-atomic="true"></div>
+
+  <script>
+    const MAX_SIZE = 10 * 1024 * 1024;
+    const ACCEPT_EXT = [".md", ".markdown"];
+
+    const stageEls = {
+      1: document.getElementById("stage1"),
+      2: document.getElementById("stage2"),
+      3: document.getElementById("stage3")
+    };
+
+    const fileInput = document.getElementById("fileInput");
+    const dropzone = document.getElementById("dropzone");
+    const convertBtn = document.getElementById("convertBtn");
+    const stage1FileMeta = document.getElementById("stage1FileMeta");
+    const processingFileMeta = document.getElementById("processingFileMeta");
+    const resultMeta = document.getElementById("resultMeta");
+    const slideTitleText = document.getElementById("slideTitleText");
+    const progressFill = document.getElementById("progressFill");
+    const stepsList = document.getElementById("stepsList");
+    const toasts = document.getElementById("toasts");
+
+    const slidesTrack = document.getElementById("slidesTrack");
+    const prevSlideBtn = document.getElementById("prevSlide");
+    const nextSlideBtn = document.getElementById("nextSlide");
+    const dotsWrap = document.getElementById("carouselDots");
+    const slideCount = document.getElementById("slideCount");
+    const downloadBtn = document.getElementById("downloadBtn");
+    const resetBtn = document.getElementById("resetBtn");
+
+    const canvas = document.getElementById("particleCanvas");
+    const ctx = canvas.getContext("2d");
+
+    let selectedFile = null;
+    let currentStage = 1;
+    let currentSlide = 0;
+    const totalSlides = slidesTrack.children.length;
+    let currentJobId = null;
+    let statusPollInterval = null;
+    let conversionTimeoutId = null;
+    let isConverting = false;
+
+    function switchStage(nextStage) {
+      if (currentStage === nextStage) return;
+      Object.values(stageEls).forEach((el) => el.classList.remove("active"));
+      stageEls[nextStage].classList.add("active");
+      currentStage = nextStage;
+    }
+
+    function formatBytes(bytes) {
+      if (bytes < 1024) return bytes + " B";
+      const units = ["KB", "MB", "GB"];
+      let size = bytes / 1024;
+      let idx = 0;
+      while (size >= 1024 && idx < units.length - 1) {
+        size /= 1024;
+        idx += 1;
+      }
+      return size.toFixed(size >= 10 ? 1 : 2) + " " + units[idx];
+    }
+
+    function escaped(text) {
+      return text
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
+    }
+
+    function showToast(message) {
+      const toast = document.createElement("div");
+      toast.className = "toast";
+      toast.textContent = message;
+      toasts.appendChild(toast);
+
+      setTimeout(() => {
+        toast.classList.add("hide");
+      }, 2700);
+
+      setTimeout(() => {
+        toast.remove();
+      }, 3020);
+    }
+
+    function validFile(file) {
+      const lower = file.name.toLowerCase();
+      const hasValidExt = ACCEPT_EXT.some((ext) => lower.endsWith(ext));
+      if (!hasValidExt) {
+        showToast("Unsupported file type. Please upload a .md or .markdown file.");
+        return false;
+      }
+      if (file.size > MAX_SIZE) {
+        showToast("File exceeds 10 MB limit. Please upload a smaller markdown file.");
+        return false;
+      }
+      return true;
+    }
+
+    function renderFileBadge(targetEl, file) {
+      targetEl.innerHTML = "";
+      if (!file) return;
+      const badge = document.createElement("div");
+      badge.className = "badge";
+      badge.innerHTML = "<strong>FILE</strong> <span title=\"" + escaped(file.name) + "\">" + escaped(file.name) + "</span> <span>•</span> <span>" + escaped(formatBytes(file.size)) + "</span>";
+      targetEl.appendChild(badge);
+    }
+
+    function updateFileUI(file) {
+      selectedFile = file;
+      convertBtn.disabled = !file;
+      renderFileBadge(stage1FileMeta, file);
+      const inlineText = file ? file.name + " • " + formatBytes(file.size) : "No file selected";
+      processingFileMeta.textContent = inlineText;
+      resultMeta.textContent = file ? "Generated from " + file.name + " (" + formatBytes(file.size) + ")" : "";
+      if (file) {
+        slideTitleText.textContent = file.name.replace(/\.(md|markdown)$/i, "");
+      }
+    }
+
+    dropzone.addEventListener("click", () => fileInput.click());
+    dropzone.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        fileInput.click();
+      }
+    });
+
+    fileInput.addEventListener("change", () => {
+      const file = fileInput.files && fileInput.files[0];
+      if (!file) return;
+      if (!validFile(file)) {
+        fileInput.value = "";
+        return;
+      }
+      updateFileUI(file);
+    });
+
+    ["dragenter", "dragover"].forEach((eventName) => {
+      dropzone.addEventListener(eventName, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropzone.classList.add("dragover");
+      });
+    });
+
+    ["dragleave", "dragend"].forEach((eventName) => {
+      dropzone.addEventListener(eventName, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropzone.classList.remove("dragover");
+      });
+    });
+
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      dropzone.classList.remove("dragover");
+      const dt = e.dataTransfer;
+      if (!dt || !dt.files || dt.files.length === 0) return;
+
+      const file = dt.files[0];
+      if (!validFile(file)) return;
+      updateFileUI(file);
+      burstParticles(e.clientX, e.clientY);
+    });
+
+    function resetSteps() {
+      const stepEls = [...stepsList.querySelectorAll(".step")];
+      stepEls.forEach((step) => {
+        step.classList.remove("active", "done");
+        step.classList.add("pending");
+      });
+      progressFill.style.width = "0%";
+    }
+
+    function activateStep(stepNumber) {
+      const stepEls = [...stepsList.querySelectorAll(".step")];
+      stepEls.forEach((step, idx) => {
+        const num = idx + 1;
+        step.classList.remove("active", "done", "pending");
+        if (num < stepNumber) {
+          step.classList.add("done");
+        } else if (num === stepNumber) {
+          step.classList.add("active");
+        } else {
+          step.classList.add("pending");
+        }
+      });
+    }
+
+    function completeAllSteps() {
+      const stepEls = [...stepsList.querySelectorAll(".step")];
+      stepEls.forEach((step) => {
+        step.classList.remove("active", "pending");
+        step.classList.add("done");
+      });
+    }
+
+    function stopPolling() {
+      if (statusPollInterval) {
+        clearInterval(statusPollInterval);
+        statusPollInterval = null;
+      }
+      if (conversionTimeoutId) {
+        clearTimeout(conversionTimeoutId);
+        conversionTimeoutId = null;
+      }
+      isConverting = false;
+      convertBtn.disabled = !selectedFile;
+    }
+
+    function extractErrorMessage(payload, fallback) {
+      if (!payload || typeof payload !== "object") return fallback;
+      return payload.error || payload.message || payload.detail || fallback;
+    }
+
+    function transitionToResult(jobId) {
+      currentJobId = jobId;
+      completeAllSteps();
+      progressFill.style.width = "100%";
+      downloadBtn.dataset.href = "/download/" + encodeURIComponent(jobId);
+      switchStage(3);
+      renderCarousel();
+    }
+
+    function failConversion(message) {
+      stopPolling();
+      resetSteps();
+      switchStage(1);
+      showToast(message);
+    }
+
+    async function fetchStatus(jobId) {
+      const response = await fetch("/status/" + encodeURIComponent(jobId), {
+        method: "GET"
+      });
+
+      let payload = null;
+      try {
+        payload = await response.json();
+      } catch {
+        payload = null;
+      }
+
+      if (!response.ok) {
+        throw new Error(extractErrorMessage(payload, "Could not retrieve conversion status. Please try again."));
+      }
+
+      const progress = Math.max(0, Math.min(100, Number(payload.progress) || 0));
+      const currentStep = Math.max(1, Math.min(5, Number(payload.current_step) || 1));
+      const status = String(payload.status || "processing").toLowerCase();
+
+      progressFill.style.width = progress + "%";
+      if (status === "done") {
+        completeAllSteps();
+      } else {
+        activateStep(currentStep);
+      }
+
+      if (status === "done") {
+        stopPolling();
+        transitionToResult(jobId);
+        return;
+      }
+
+      if (status === "error") {
+        throw new Error(extractErrorMessage(payload, "Conversion failed. Please check your markdown and try again."));
+      }
+    }
+
+    async function startConversion() {
+      if (!selectedFile) {
+        showToast("Please select a markdown file before converting.");
+        return;
+      }
+
+      stopPolling();
+      resetSteps();
+      switchStage(2);
+      isConverting = true;
+      convertBtn.disabled = true;
+
+      const formData = new FormData();
+      formData.append("file", selectedFile);
+
+      try {
+        const convertResponse = await fetch("/convert", {
+          method: "POST",
+          body: formData
+        });
+
+        let convertPayload = null;
+        try {
+          convertPayload = await convertResponse.json();
+        } catch {
+          convertPayload = null;
+        }
+
+        if (!convertResponse.ok) {
+          throw new Error(extractErrorMessage(convertPayload, "Unable to start conversion. Please try again."));
+        }
+
+        const jobId = convertPayload && convertPayload.job_id;
+        if (!jobId) {
+          throw new Error("Conversion job did not return a job ID.");
+        }
+
+        currentJobId = jobId;
+
+        conversionTimeoutId = setTimeout(() => {
+          failConversion("Conversion is taking longer than expected (30s timeout). Please try again.");
+        }, 30000);
+
+        await fetchStatus(jobId);
+        if (!isConverting) {
+          return;
+        }
+
+        statusPollInterval = setInterval(async () => {
+          try {
+            await fetchStatus(jobId);
+          } catch (err) {
+            failConversion(err.message || "Unable to process conversion status. Please try again.");
+          }
+        }, 1500);
+      } catch (err) {
+        failConversion(err.message || "Unable to start conversion. Please try again.");
+      }
+    }
+
+    convertBtn.addEventListener("click", startConversion);
+
+    downloadBtn.addEventListener("click", () => {
+      const target = downloadBtn.dataset.href || (currentJobId ? "/download/" + encodeURIComponent(currentJobId) : "");
+      if (!target) {
+        showToast("Download is not ready yet. Please convert a file first.");
+        return;
+      }
+      window.location.href = target;
+    });
+
+    resetBtn.addEventListener("click", () => {
+      stopPolling();
+      fileInput.value = "";
+      updateFileUI(null);
+      resetSteps();
+      switchStage(1);
+      currentJobId = null;
+      delete downloadBtn.dataset.href;
+      currentSlide = 0;
+      renderCarousel();
+    });
+
+    function goToSlide(index) {
+      const clamped = (index + totalSlides) % totalSlides;
+      currentSlide = clamped;
+      slidesTrack.style.transform = "translateX(-" + clamped * 100 + "%)";
+      const dotEls = [...dotsWrap.querySelectorAll(".dot")];
+      dotEls.forEach((dot, i) => {
+        dot.classList.toggle("active", i === clamped);
+      });
+      slideCount.textContent = (clamped + 1) + " of " + totalSlides + " slides";
+    }
+
+    function renderCarousel() {
+      dotsWrap.innerHTML = "";
+      for (let i = 0; i < totalSlides; i += 1) {
+        const dot = document.createElement("button");
+        dot.type = "button";
+        dot.className = "dot" + (i === currentSlide ? " active" : "");
+        dot.setAttribute("aria-label", "Go to slide " + (i + 1));
+        dot.addEventListener("click", () => goToSlide(i));
+        dotsWrap.appendChild(dot);
+      }
+      goToSlide(currentSlide);
+    }
+
+    prevSlideBtn.addEventListener("click", () => goToSlide(currentSlide - 1));
+    nextSlideBtn.addEventListener("click", () => goToSlide(currentSlide + 1));
+
+    document.addEventListener("keydown", (e) => {
+      if (currentStage !== 3) return;
+      if (e.key === "ArrowLeft") goToSlide(currentSlide - 1);
+      if (e.key === "ArrowRight") goToSlide(currentSlide + 1);
+    });
+
+    const particles = [];
+
+    function resizeCanvas() {
+      const dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 2));
+      canvas.width = Math.floor(window.innerWidth * dpr);
+      canvas.height = Math.floor(window.innerHeight * dpr);
+      canvas.style.width = window.innerWidth + "px";
+      canvas.style.height = window.innerHeight + "px";
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function burstParticles(clientX, clientY) {
+      const count = 28;
+      for (let i = 0; i < count; i += 1) {
+        const angle = (Math.PI * 2 * i) / count + Math.random() * 0.35;
+        const speed = 1.2 + Math.random() * 3;
+        particles.push({
+          x: clientX,
+          y: clientY,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 0.8,
+          life: 1,
+          decay: 0.016 + Math.random() * 0.02,
+          size: 2 + Math.random() * 3,
+          hue: Math.random() > 0.5 ? 270 : 195
+        });
+      }
+    }
+
+    function animateParticles() {
+      ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      for (let i = particles.length - 1; i >= 0; i -= 1) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.02;
+        p.life -= p.decay;
+        if (p.life <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+        ctx.beginPath();
+        ctx.fillStyle = "hsla(" + p.hue + ", 95%, 65%, " + p.life + ")";
+        ctx.shadowBlur = 16;
+        ctx.shadowColor = p.hue === 270 ? "rgba(124,58,237,0.7)" : "rgba(56,189,248,0.7)";
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.shadowBlur = 0;
+      requestAnimationFrame(animateParticles);
+    }
+
+    window.addEventListener("resize", resizeCanvas);
+
+    resizeCanvas();
+    renderCarousel();
+    animateParticles();
+  </script>
+</body>
+</html>
